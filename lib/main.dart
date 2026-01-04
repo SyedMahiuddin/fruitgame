@@ -72,64 +72,44 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
     'orange': 'assets/images/orange.png',
   };
 
-  @override
   final AudioPlayer _audioPlayer = AudioPlayer();
+  bool _isSoundPlaying = false;
 
   @override
   void initState() {
     super.initState();
-    // Set audio player mode for short sound effects
-    _audioPlayer.setReleaseMode(ReleaseMode.stop);
+    _initAudioPlayers();
     startGameRound();
   }
+  void _initAudioPlayers() async {
+    await _audioPlayer.setVolume(1.0);
+    await _audioPlayer.setReleaseMode(ReleaseMode.stop);
 
-  // Replace the playSound method with this:
-  Future<void> playSound(String soundType) async {
+    _audioPlayer.onPlayerComplete.listen((event) {
+      _isSoundPlaying = false;
+    });
+  }
+
+
+  Future<void> playSound(String sound) async {
+    if (_isSoundPlaying) return;
+
     try {
-      String soundFile;
-
-      switch (soundType) {
-        case 'game_start':
-          soundFile = 'sounds/game_start.mp3';
-          break;
-        case 'tick':
-          soundFile = 'sounds/tick.mp3';
-          break;
-        case 'stop':
-          soundFile = 'sounds/stop.mp3';
-          break;
-        case 'win':
-          soundFile = 'sounds/win.mp3';
-          break;
-        case 'lose':
-          soundFile = 'sounds/lose.mp3';
-          break;
-        case 'coin_select':
-          soundFile = 'sounds/coin_select.mp3';
-          break;
-        case 'coin_remove':
-          soundFile = 'sounds/coin_remove.mp3';
-          break;
-        case 'coin_apply':
-          soundFile = 'sounds/coin_apply.mp3';
-          break;
-        default:
-          return;
-      }
-
-      await _audioPlayer.play(AssetSource(soundFile));
+      _isSoundPlaying = true;
+      await _audioPlayer.play(AssetSource('sounds/$sound.mp3'));
     } catch (e) {
-      print('Error playing sound: $e');
+      debugPrint('Sound error: $e');
+    } finally {
+      _isSoundPlaying = false;
     }
   }
 
   @override
   void dispose() {
-    gameTimer?.cancel();
-    animationTimer?.cancel();
-    _audioPlayer.dispose();  // Add this line
+    _audioPlayer.dispose();
     super.dispose();
   }
+
 
   void startGameRound() {
     setState(() {
@@ -151,7 +131,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
           isSelectionPhase = false;
           generateBorderFruits();
           startAnimation();
-          playSound('game_start');
+         // playSound('game_start');
         } else if (timeRemaining == 0) {
           calculateWinnings();
           timer.cancel();
@@ -192,28 +172,33 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
     });
 
     int totalFrames = 24;
-    int animationDuration = 20; // 20 seconds animation
-    int delayPerFrame = (animationDuration * 1000 / totalFrames).round();
+    int animationDuration = 20; // seconds
+    int delayPerFrame =
+    (animationDuration * 1000 / totalFrames).round();
 
     animationTimer?.cancel();
     int frameCount = 0;
 
-    animationTimer = Timer.periodic(Duration(milliseconds: delayPerFrame), (timer) {
-      if (frameCount < totalFrames) {
-        setState(() {
-          currentAnimatingIndex = (startAnimationIndex + frameCount) % 24;
-        });
-        frameCount++;
-        // Play tick sound during animation
-        if (frameCount % 3 == 0) {
-          playSound('tick');
+    animationTimer = Timer.periodic(
+      Duration(milliseconds: delayPerFrame),
+          (timer) {
+        if (frameCount < totalFrames) {
+          setState(() {
+            currentAnimatingIndex =
+                (startAnimationIndex + frameCount) % 24;
+          });
+
+        //  playSound('tick'); // ✅ audible now
+
+          frameCount++;
+        } else {
+          timer.cancel();
+         // playSound('stop');
         }
-      } else {
-        timer.cancel();
-        playSound('stop');
-      }
-    });
+      },
+    );
   }
+
 
   void calculateWinnings() {
     if (selectedCoin == 0 || selectedFruits.isEmpty || borderFruits.isEmpty) return;
@@ -233,7 +218,6 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
       // Add winnings
       userCoins += totalWinnings;
 
-      // Show result
       if (totalWinnings > 0) {
         playSound('win');
         showWinDialog(winningFruit, totalWinnings);
@@ -340,10 +324,10 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                 ),
               ),
 
-              SizedBox(height: 140,),
+              SizedBox(height: 100,),
               // Main game area - Rectangular layout
               SizedBox(
-                height: 400,
+                height: 370,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 20),
                   child: Container(
@@ -360,7 +344,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                         // Top border fruits - 8 fruits
                         if (!isSelectionPhase && borderFruits.isNotEmpty)
                           Positioned(
-                            top: 10,
+                            top: 0,
                             left: 0,
                             right: 0,
                             child: Row(
@@ -375,8 +359,8 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                         // Right border fruits - 4 fruits
                         if (!isSelectionPhase && borderFruits.isNotEmpty)
                           Positioned(
-                            top: 70,
-                            bottom: 70,
+                            top: 50,
+                            bottom: 50,
                             right: 0,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -390,7 +374,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                         // Bottom border fruits - 8 fruits
                         if (!isSelectionPhase && borderFruits.isNotEmpty)
                           Positioned(
-                            bottom: 10,
+                            bottom: 0,
                             left: 0,
                             right: 0,
                             child: Row(
@@ -405,8 +389,8 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                         // Left border fruits - 4 fruits
                         if (!isSelectionPhase && borderFruits.isNotEmpty)
                           Positioned(
-                            top: 70,
-                            bottom: 70,
+                            top: 50,
+                            bottom: 50,
                             left: 0,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -477,7 +461,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                 ),
               ),
 
-              SizedBox(height: 8),
+              SizedBox(height: 48),
 
               // Result bar
               if (!isSelectionPhase && borderFruits.isNotEmpty)
@@ -555,7 +539,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
 
               // User coins and bet info
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                padding: const EdgeInsets.symmetric(horizontal: 25.0),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -581,11 +565,11 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.orange,
+                          color: Colors.redAccent,
                           borderRadius: BorderRadius.circular(22),
                         ),
                         child: Text(
-                          'Use: ${selectedCoin * selectedFruits.length}',
+                          '${selectedCoin * selectedFruits.length}',
                           style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -670,7 +654,7 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
       setState(() {
         selectedCoin = value;
       });
-      playSound('coin_select');
+      playSound('coin'); // only coin sound
     }
   }
 
@@ -680,12 +664,12 @@ class _FruitSlotGameState extends State<FruitSlotGame> {
         if (selectedFruits.contains(fruitName)) {
           selectedFruits.remove(fruitName);
           userCoins += selectedCoin; // Refund
-          playSound('coin_remove');
+          playSound('tick'); // click on removal
         } else {
           if (userCoins >= selectedCoin) {
             selectedFruits.add(fruitName);
             userCoins -= selectedCoin; // Deduct immediately
-            playSound('coin_apply');
+            playSound('coin'); // coin placement
 
             // Show coin spread animation
             showCoinSpread[fruitName] = true;
